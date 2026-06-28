@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Network Guardian{% endblock %}</title>
+    <link href="https://cdn.jsdelivr.net/npm/daisyui@4.12.14/dist/full.min.css" rel="stylesheet">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'JetBrains Mono', 'Fira Code', monospace; }
+        .fade-in { animation: fadeIn 0.3s ease-in; }
+        @keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+        .pulse-dot { animation: pulseDot 2s infinite; }
+        @keyframes pulseDot { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+        .badge-critical { background-color: #dc2626; color: white; }
+        .badge-high { background-color: #ea580c; color: white; }
+        .badge-medium { background-color: #ca8a04; color: white; }
+        .badge-low { background-color: #16a34a; color: white; }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: #1f2937; }
+        ::-webkit-scrollbar-thumb { background: #4b5563; border-radius: 3px; }
+    </style>
+    {% block head %}{% endblock %}
+</head>
+<body class="bg-gray-950 text-gray-100 min-h-screen">
+    <div class="flex min-h-screen">
+        <aside class="w-56 bg-gray-900 min-h-screen p-4 fixed border-r border-gray-800 z-50">
+            <div class="mb-6">
+                <h1 class="text-lg font-bold text-primary flex items-center gap-2">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-5 w-5" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z" />
+                    </svg>
+                    Network Guardian
+                </h1>
+            </div>
+            <nav class="space-y-1">
+                {% set nav_items = [
+                    ('/', 'Overview', 'M4 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2V6zM14 6a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2V6zM4 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2H6a2 2 0 01-2-2v-2zM14 16a2 2 0 012-2h2a2 2 0 012 2v2a2 2 0 01-2 2h-2a2 2 0 01-2-2v-2z'),
+                    ('/traffic', 'Live Traffic', 'M13 10V3L4 14h7v7l9-11h-7z'),
+                    ('/devices', 'Devices', 'M9.75 17L9 20l-1 1h8l-1-1-.75-3M3 13h18M5 17h14a2 2 0 002-2V5a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z'),
+                    ('/alerts', 'Alerts', 'M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9'),
+                    ('/firewall', 'Firewall', 'M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z'),
+                ] %}
+                {% for path, label, icon in nav_items %}
+                <a href="{{ path }}" class="flex items-center gap-3 px-3 py-2 rounded-lg transition text-sm {% if request.url.path == path %}bg-primary/20 text-primary font-medium{% else %}text-gray-400 hover:bg-gray-800 hover:text-gray-200{% endif %}">
+                    <svg xmlns="http://www.w3.org/2000/svg" class="h-4 w-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="{{ icon }}" />
+                    </svg>
+                    {{ label }}
+                </a>
+                {% endfor %}
+            </nav>
+            <div class="absolute bottom-4 left-4 right-4">
+                <div class="bg-gray-800 rounded-lg p-3 border border-gray-700">
+                    <div class="flex items-center gap-2 mb-1">
+                        <span class="w-2 h-2 rounded-full bg-success pulse-dot" id="engine-dot"></span>
+                        <span class="text-xs text-gray-400">Engine</span>
+                    </div>
+                    <p class="text-xs font-medium" id="engine-status-text">Connecting...</p>
+                </div>
+            </div>
+        </aside>
+
+        <main class="ml-56 flex-1 p-5">
+            {% block content %}{% endblock %}
+        </main>
+    </div>
+
+    <script>
+        window.NG = { data: {}, callbacks: [] };
+
+        NG.on = function(fn) { NG.callbacks.push(fn); };
+
+        NG.notify = function(data) {
+            NG.data = data;
+            NG.callbacks.forEach(function(fn) {
+                try { fn(data); } catch(e) { console.error('Callback error:', e); }
+            });
+        };
+
+        function el(id) { return document.getElementById(id); }
+
+        function formatBytes(bytes) {
+            if (!bytes || bytes === 0) return '0 B';
+            var k = 1024;
+            var sizes = ['B', 'KB', 'MB', 'GB'];
+            var i = Math.floor(Math.log(bytes) / Math.log(k));
+            return parseFloat((bytes / Math.pow(k, i)).toFixed(1)) + ' ' + sizes[i];
+        }
+
+        function formatSpeed(bps) { return formatBytes(bps) + '/s'; }
+
+        function formatTime(iso) {
+            if (!iso) return '-';
+            return new Date(iso).toLocaleTimeString();
+        }
+
+        function getSeverityColor(s) {
+            return { critical: 'badge-critical', high: 'badge-high', medium: 'badge-medium', low: 'badge-low' }[s] || 'badge-ghost';
+        }
+
+        async function fetchJSON(url) {
+            var r = await fetch(url);
+            return r.json();
+        }
+
+        var _pollRunning = false;
+        async function pollLoop() {
+            if (_pollRunning) return;
+            _pollRunning = true;
+            while (true) {
+                try {
+                    var data = await fetchJSON('/api/stats');
+                    data.recent_packets = await fetchJSON('/api/packets?limit=30');
+                    data.recent_alerts = await fetchJSON('/api/alerts/live?limit=10');
+                    data.devices_list = await fetchJSON('/api/devices');
+                    NG.notify(data);
+                } catch(e) { console.error('Poll error:', e); }
+                await new Promise(function(r) { setTimeout(r, 1500); });
+            }
+        }
+
+        var statusEl = el('engine-status-text');
+        var dotEl = el('engine-dot');
+        NG.on(function(d) {
+            var running = d.sniffer && d.sniffer.running;
+            if (statusEl) statusEl.textContent = running ? 'Protected' : 'Starting...';
+            if (dotEl) dotEl.style.backgroundColor = running ? '#22c55e' : '#eab308';
+        });
+
+        pollLoop();
+    </script>
+    {% block scripts %}{% endblock %}
+</body>
+</html>

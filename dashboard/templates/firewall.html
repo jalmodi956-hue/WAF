@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% block title %}Firewall - Network Guardian{% endblock %}
+
+{% block content %}
+<div class="mb-5">
+    <h2 class="text-xl font-bold">Firewall Rules</h2>
+    <p class="text-gray-500 text-xs">Manage iptables rules and block threats</p>
+</div>
+
+<div class="bg-gray-900 rounded-xl p-4 border border-gray-800 mb-5">
+    <h3 class="text-sm font-bold mb-3 text-gray-300">Quick Block</h3>
+    <div class="flex gap-3">
+        <div class="flex gap-2">
+            <input type="text" id="block-ip-input" placeholder="IP address" class="input input-sm input-bordered bg-gray-800 border-gray-700 w-40 text-xs">
+            <button class="btn btn-sm btn-error" onclick="blockIP()">Block IP</button>
+        </div>
+        <div class="flex gap-2">
+            <input type="number" id="block-port-input" placeholder="Port" class="input input-sm input-bordered bg-gray-800 border-gray-700 w-24 text-xs">
+            <select id="block-proto-select" class="select select-sm select-bordered bg-gray-800 border-gray-700 text-xs"><option value="tcp">TCP</option><option value="udp">UDP</option></select>
+            <button class="btn btn-sm btn-warning" onclick="blockPort()">Block Port</button>
+        </div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+    <div class="bg-gray-900 rounded-xl border border-gray-800">
+        <div class="p-3 border-b border-gray-800"><h3 class="text-sm font-bold text-error">Blocked IPs</h3></div>
+        <div id="blocked-ips" class="p-3 space-y-1.5 max-h-64 overflow-y-auto"><p class="text-gray-500 text-xs">None</p></div>
+    </div>
+    <div class="bg-gray-900 rounded-xl border border-gray-800">
+        <div class="p-3 border-b border-gray-800"><h3 class="text-sm font-bold text-warning">Blocked Ports</h3></div>
+        <div id="blocked-ports" class="p-3 space-y-1.5 max-h-64 overflow-y-auto"><p class="text-gray-500 text-xs">None</p></div>
+    </div>
+</div>
+
+<div class="bg-gray-900 rounded-xl border border-gray-800">
+    <div class="p-3 border-b border-gray-800"><h3 class="text-sm font-bold text-gray-300">Custom Rules</h3></div>
+    <div class="overflow-x-auto">
+        <table class="table table-sm">
+            <thead><tr><th class="text-gray-500 text-xs">ID</th><th class="text-gray-500 text-xs">Name</th><th class="text-gray-500 text-xs">Action</th><th class="text-gray-500 text-xs">Protocol</th><th class="text-gray-500 text-xs">Port</th><th class="text-gray-500 text-xs">Actions</th></tr></thead>
+            <tbody id="rules-table"><tr><td colspan="6" class="text-center text-gray-500 text-xs">Loading...</td></tr></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    NG.on(function(d) {
+        var fw = d.firewall || {};
+        var blockedIps = fw.blocked_ips || [];
+        var blockedPorts = fw.blocked_ports || [];
+        var rules = fw.rules || [];
+
+        var ipDiv = el('blocked-ips');
+        if (blockedIps.length === 0) { ipDiv.innerHTML = '<p class="text-gray-500 text-xs">None</p>'; }
+        else { ipDiv.innerHTML = blockedIps.map(function(item) {
+            var ip = typeof item === 'string' ? item : item.ip;
+            return '<div class="flex items-center justify-between p-2 bg-gray-800 rounded-lg"><span class="text-xs font-mono text-error">' + ip + '</span><button class="btn btn-xs btn-ghost text-success" onclick="unblockIP(\'' + ip + '\')">Unblock</button></div>';
+        }).join(''); }
+
+        var portDiv = el('blocked-ports');
+        if (blockedPorts.length === 0) { portDiv.innerHTML = '<p class="text-gray-500 text-xs">None</p>'; }
+        else { portDiv.innerHTML = blockedPorts.map(function(item) {
+            var label = typeof item === 'string' ? item : item.port + '/' + item.protocol;
+            return '<div class="flex items-center justify-between p-2 bg-gray-800 rounded-lg"><span class="text-xs font-mono text-warning">' + label + '</span></div>';
+        }).join(''); }
+
+        var tbody = el('rules-table');
+        if (rules.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="text-center text-gray-500 text-xs">No rules</td></tr>'; }
+        else { tbody.innerHTML = rules.map(function(r) {
+            return '<tr><td class="text-xs text-gray-500">' + r.id + '</td><td class="text-xs">' + r.name + '</td>' +
+                '<td><span class="badge badge-xs ' + (r.action==='block'?'badge-error':'badge-success') + '">' + r.action + '</span></td>' +
+                '<td class="text-xs">' + r.protocol + '</td><td class="text-xs font-mono">' + (r.port||'all') + '</td>' +
+                '<td><button class="btn btn-xs btn-ghost text-error" onclick="deleteRule(' + r.id + ')">Delete</button></td></tr>';
+        }).join(''); }
+    });
+
+    async function blockIP() { var ip = el('block-ip-input').value.trim(); if(!ip)return; await fetch('/api/firewall/block-ip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:ip})}); el('block-ip-input').value=''; }
+    async function unblockIP(ip) { await fetch('/api/firewall/unblock-ip',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({ip:ip})}); }
+    async function blockPort() { var port=parseInt(el('block-port-input').value); var proto=el('block-proto-select').value; if(!port)return; await fetch('/api/firewall/block-port',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({port:port,protocol:proto})}); el('block-port-input').value=''; }
+    async function deleteRule(id) { await fetch('/api/firewall/rules/'+id,{method:'DELETE'}); }
+</script>
+{% endblock %}

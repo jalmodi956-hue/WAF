@@ -1,0 +1,140 @@
+{% extends "base.html" %}
+{% block title %}Overview - Network Guardian{% endblock %}
+
+{% block content %}
+<div class="mb-5">
+    <h2 class="text-xl font-bold">Dashboard Overview</h2>
+    <p class="text-gray-500 text-xs">Real-time network security monitoring</p>
+</div>
+
+<div class="grid grid-cols-2 lg:grid-cols-4 gap-3 mb-5">
+    <div class="bg-gray-900 rounded-xl p-4 border border-gray-800">
+        <p class="text-xs text-gray-500 mb-1">Threat Level</p>
+        <p class="text-3xl font-bold text-primary" id="threat-score">0</p>
+        <div class="w-full bg-gray-800 rounded-full h-1.5 mt-2">
+            <div class="h-1.5 rounded-full transition-all duration-500" id="threat-bar" style="width:0%; background:#22c55e"></div>
+        </div>
+    </div>
+    <div class="bg-gray-900 rounded-xl p-4 border border-gray-800">
+        <p class="text-xs text-gray-500 mb-1">Devices</p>
+        <p class="text-3xl font-bold text-secondary" id="device-count">0</p>
+    </div>
+    <div class="bg-gray-900 rounded-xl p-4 border border-gray-800">
+        <p class="text-xs text-gray-500 mb-1">Connections</p>
+        <p class="text-3xl font-bold text-accent" id="connection-count">0</p>
+    </div>
+    <div class="bg-gray-900 rounded-xl p-4 border border-gray-800">
+        <p class="text-xs text-gray-500 mb-1">Packets</p>
+        <p class="text-3xl font-bold text-info" id="packet-count">0</p>
+    </div>
+</div>
+
+<div class="bg-gray-900 rounded-xl p-4 border border-gray-800 mb-5">
+    <h3 class="text-sm font-bold mb-3 text-gray-300">Detection Engines</h3>
+    <div class="grid grid-cols-5 gap-2">
+        <div class="bg-gray-800 rounded-lg p-2 text-center"><p class="text-xs text-gray-500">Port Scan</p><p class="text-lg font-bold text-success" id="det-portscan">0</p></div>
+        <div class="bg-gray-800 rounded-lg p-2 text-center"><p class="text-xs text-gray-500">ARP</p><p class="text-lg font-bold text-success" id="det-arp">0</p></div>
+        <div class="bg-gray-800 rounded-lg p-2 text-center"><p class="text-xs text-gray-500">SYN Flood</p><p class="text-lg font-bold text-success" id="det-syn">0</p></div>
+        <div class="bg-gray-800 rounded-lg p-2 text-center"><p class="text-xs text-gray-500">DNS</p><p class="text-lg font-bold text-success" id="det-dns">0</p></div>
+        <div class="bg-gray-800 rounded-lg p-2 text-center"><p class="text-xs text-gray-500">SSH</p><p class="text-lg font-bold text-success" id="det-ssh">0</p></div>
+    </div>
+</div>
+
+<div class="grid grid-cols-1 lg:grid-cols-2 gap-5 mb-5">
+    <div class="bg-gray-900 rounded-xl p-4 border border-gray-800">
+        <h3 class="text-sm font-bold mb-3 text-gray-300">Bandwidth</h3>
+        <div class="flex gap-6 mb-3">
+            <div><p class="text-xs text-gray-500">Upload</p><p class="text-lg font-bold text-success" id="upload-speed">0 B/s</p></div>
+            <div><p class="text-xs text-gray-500">Download</p><p class="text-lg font-bold text-info" id="download-speed">0 B/s</p></div>
+        </div>
+        <canvas id="bandwidth-chart" height="80"></canvas>
+    </div>
+    <div class="bg-gray-900 rounded-xl p-4 border border-gray-800">
+        <h3 class="text-sm font-bold mb-3 text-gray-300">Recent Alerts</h3>
+        <div id="recent-alerts" class="space-y-1.5 max-h-48 overflow-y-auto">
+            <p class="text-gray-500 text-xs">No alerts</p>
+        </div>
+    </div>
+</div>
+
+<div class="bg-gray-900 rounded-xl p-4 border border-gray-800">
+    <h3 class="text-sm font-bold mb-3 text-gray-300">Protocol Distribution</h3>
+    <div class="grid grid-cols-5 gap-2">
+        <div class="bg-gray-800 rounded-lg p-2 text-center"><p class="text-xl font-bold text-info" id="proto-tcp">0</p><p class="text-xs text-gray-500">TCP</p></div>
+        <div class="bg-gray-800 rounded-lg p-2 text-center"><p class="text-xl font-bold text-success" id="proto-udp">0</p><p class="text-xs text-gray-500">UDP</p></div>
+        <div class="bg-gray-800 rounded-lg p-2 text-center"><p class="text-xl font-bold text-warning" id="proto-dns">0</p><p class="text-xs text-gray-500">DNS</p></div>
+        <div class="bg-gray-800 rounded-lg p-2 text-center"><p class="text-xl font-bold text-error" id="proto-icmp">0</p><p class="text-xs text-gray-500">ICMP</p></div>
+        <div class="bg-gray-800 rounded-lg p-2 text-center"><p class="text-xl font-bold text-gray-400" id="proto-other">0</p><p class="text-xs text-gray-500">Other</p></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    var chart = null;
+    function initChart() {
+        try {
+            if (typeof Chart === 'undefined') return;
+            var ctx = document.getElementById('bandwidth-chart').getContext('2d');
+            chart = new Chart(ctx, {
+                type: 'line',
+                data: { labels: [], datasets: [
+                    { label: 'Up', data: [], borderColor: '#22c55e', borderWidth: 1.5, pointRadius: 0, fill: false, tension: 0.4 },
+                    { label: 'Down', data: [], borderColor: '#3b82f6', borderWidth: 1.5, pointRadius: 0, fill: false, tension: 0.4 }
+                ]},
+                options: { responsive: true, maintainAspectRatio: false, animation: { duration: 0 },
+                    scales: { x: { display: false }, y: { beginAtZero: true, grid: { color: '#374151' }, ticks: { color: '#6b7280', font: { size: 10 }, callback: function(v) { return formatSpeed(v); } } },
+                    plugins: { legend: { display: false } } }
+            });
+        } catch(e) { console.error('Chart init error:', e); }
+    }
+    function updateChart(bw) {
+        if (!chart || bw.upload_speed === undefined) return;
+        el('upload-speed').textContent = formatSpeed(bw.upload_speed);
+        el('download-speed').textContent = formatSpeed(bw.download_speed);
+        chart.data.labels.push(new Date().toLocaleTimeString());
+        chart.data.datasets[0].data.push(bw.upload_speed);
+        chart.data.datasets[1].data.push(bw.download_speed);
+        if (chart.data.labels.length > 40) { chart.data.labels.shift(); chart.data.datasets[0].data.shift(); chart.data.datasets[1].data.shift(); }
+        chart.update('none');
+    }
+</script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js" onload="initChart()"></script>
+<script>
+    NG.on(function(d) {
+        el('device-count').textContent = d.devices || 0;
+        el('connection-count').textContent = d.connections || 0;
+        el('packet-count').textContent = (d.sniffer ? d.sniffer.total_packets : 0).toLocaleString();
+
+        var ts = (d.detection && d.detection.threat_score) || 0;
+        el('threat-score').textContent = ts;
+        var bar = el('threat-bar');
+        bar.style.width = ts + '%';
+        bar.style.backgroundColor = ts > 70 ? '#dc2626' : ts > 40 ? '#eab308' : '#22c55e';
+
+        var det = d.detection || {};
+        if (det.port_scan) el('det-portscan').textContent = (det.port_scan.blocked_ips || []).length;
+        if (det.arp) el('det-arp').textContent = det.arp.tracked_entries || 0;
+        if (det.syn_flood) el('det-syn').textContent = (det.syn_flood.blocked_ips || []).length;
+        if (det.dns) el('det-dns').textContent = det.dns.total_queries || 0;
+        if (det.ssh_bruteforce) el('det-ssh').textContent = (det.ssh_bruteforce.blocked_ips || []).length;
+
+        var bw = d.bandwidth || {};
+        if (bw.upload_speed !== undefined) {
+            el('upload-speed').textContent = formatSpeed(bw.upload_speed);
+            el('download-speed').textContent = formatSpeed(bw.download_speed);
+            updateChart(bw);
+        }
+
+        var alerts = d.recent_alerts || [];
+        if (alerts.length > 0) {
+            el('recent-alerts').innerHTML = alerts.map(function(a) {
+                return '<div class="flex items-center gap-2 p-1.5 bg-gray-800 rounded text-xs fade-in">' +
+                    '<span class="badge badge-xs ' + getSeverityColor(a.severity) + '">' + a.severity + '</span>' +
+                    '<span class="flex-1 truncate">' + a.title + '</span>' +
+                    '<span class="text-gray-600">' + formatTime(a.timestamp) + '</span></div>';
+            }).join('');
+        }
+    });
+</script>
+{% endblock %}

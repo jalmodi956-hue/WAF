@@ -1,0 +1,50 @@
+{% extends "base.html" %}
+{% block title %}Alerts - Network Guardian{% endblock %}
+
+{% block content %}
+<div class="mb-5">
+    <h2 class="text-xl font-bold">Security Alerts</h2>
+    <p class="text-gray-500 text-xs">Detected threats and suspicious activity</p>
+</div>
+
+<div class="grid grid-cols-5 gap-3 mb-5">
+    <div class="bg-gray-900 rounded-xl p-3 border border-gray-800 text-center"><p class="text-2xl font-bold" id="total-alerts">0</p><p class="text-xs text-gray-500">Total</p></div>
+    <div class="bg-gray-900 rounded-xl p-3 border border-error/30 text-center"><p class="text-2xl font-bold text-error" id="critical-count">0</p><p class="text-xs text-gray-500">Critical</p></div>
+    <div class="bg-gray-900 rounded-xl p-3 border border-orange-500/30 text-center"><p class="text-2xl font-bold text-orange-500" id="high-count">0</p><p class="text-xs text-gray-500">High</p></div>
+    <div class="bg-gray-900 rounded-xl p-3 border border-yellow-500/30 text-center"><p class="text-2xl font-bold text-yellow-500" id="medium-count">0</p><p class="text-xs text-gray-500">Medium</p></div>
+    <div class="bg-gray-900 rounded-xl p-3 border border-success/30 text-center"><p class="text-2xl font-bold text-success" id="low-count">0</p><p class="text-xs text-gray-500">Low</p></div>
+</div>
+
+<div class="bg-gray-900 rounded-xl border border-gray-800">
+    <div class="p-3 border-b border-gray-800"><h3 class="text-sm font-bold">Alert History</h3></div>
+    <div id="alert-list" class="divide-y divide-gray-800 max-h-[500px] overflow-y-auto">
+        <div class="p-4 text-center text-gray-500 text-xs">No alerts</div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    NG.on(function(d) {
+        var stats = d.alerts || {};
+        el('total-alerts').textContent = stats.total || 0;
+        el('critical-count').textContent = stats.critical || 0;
+        el('high-count').textContent = stats.high || 0;
+        el('medium-count').textContent = stats.medium || 0;
+        el('low-count').textContent = stats.low || 0;
+
+        var alerts = d.recent_alerts || [];
+        var list = el('alert-list');
+        if (alerts.length === 0) { list.innerHTML = '<div class="p-4 text-center text-gray-500 text-xs">No alerts</div>'; return; }
+        list.innerHTML = alerts.map(function(a) {
+            return '<div class="p-3 hover:bg-gray-800/50 transition fade-in">' +
+                '<div class="flex items-center gap-2">' +
+                '<span class="badge badge-xs ' + getSeverityColor(a.severity) + '">' + a.severity + '</span>' +
+                '<span class="font-medium text-sm flex-1">' + a.title + '</span>' +
+                '<span class="text-xs text-gray-600">' + formatTime(a.timestamp) + '</span></div>' +
+                (a.source_ip ? '<p class="text-xs text-gray-500 mt-1 ml-8">Source: ' + a.source_ip + '</p>' : '') +
+                '</div>';
+        }).join('');
+    });
+</script>
+{% endblock %}

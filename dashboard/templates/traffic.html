@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}Live Traffic - Network Guardian{% endblock %}
+
+{% block content %}
+<div class="mb-5">
+    <h2 class="text-xl font-bold">Live Traffic</h2>
+    <p class="text-gray-500 text-xs">Real-time packet capture</p>
+</div>
+
+<div class="grid grid-cols-4 gap-3 mb-5">
+    <div class="bg-gray-900 rounded-xl p-3 border border-gray-800 text-center">
+        <p class="text-2xl font-bold text-info" id="total-packets">0</p>
+        <p class="text-xs text-gray-500">total packets</p>
+    </div>
+    <div class="bg-gray-900 rounded-xl p-3 border border-gray-800 text-center">
+        <p class="text-2xl font-bold text-success" id="upload-speed">0 B/s</p>
+        <p class="text-xs text-gray-500">upload</p>
+    </div>
+    <div class="bg-gray-900 rounded-xl p-3 border border-gray-800 text-center">
+        <p class="text-2xl font-bold text-info" id="download-speed">0 B/s</p>
+        <p class="text-xs text-gray-500">download</p>
+    </div>
+    <div class="bg-gray-900 rounded-xl p-3 border border-gray-800 text-center">
+        <p class="text-2xl font-bold text-warning" id="suspicious-count">0</p>
+        <p class="text-xs text-gray-500">suspicious</p>
+    </div>
+</div>
+
+<div class="bg-gray-900 rounded-xl border border-gray-800 overflow-hidden">
+    <div class="p-3 border-b border-gray-800">
+        <h3 class="text-sm font-bold">Captured Packets</h3>
+    </div>
+    <div class="overflow-x-auto max-h-[500px] overflow-y-auto">
+        <table class="table table-sm">
+            <thead class="sticky top-0 bg-gray-900">
+                <tr>
+                    <th class="text-gray-500 text-xs">#</th>
+                    <th class="text-gray-500 text-xs">Time</th>
+                    <th class="text-gray-500 text-xs">Source</th>
+                    <th class="text-gray-500 text-xs">Destination</th>
+                    <th class="text-gray-500 text-xs">Proto</th>
+                    <th class="text-gray-500 text-xs">Size</th>
+                    <th class="text-gray-500 text-xs">Flags</th>
+                </tr>
+            </thead>
+            <tbody id="packet-table">
+                <tr><td colspan="7" class="text-center text-gray-500 text-xs">Waiting for data...</td></tr>
+            </tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    NG.on(function(d) {
+        var bw = d.bandwidth || {};
+        el('upload-speed').textContent = formatSpeed(bw.upload_speed || 0);
+        el('download-speed').textContent = formatSpeed(bw.download_speed || 0);
+        el('total-packets').textContent = (d.sniffer ? d.sniffer.total_packets : 0).toLocaleString();
+
+        var packets = d.recent_packets || [];
+        var susp = packets.filter(function(p) { return p.is_suspicious; }).length;
+        el('suspicious-count').textContent = susp;
+
+        if (packets.length > 0) {
+            var colors = { TCP: 'text-info', UDP: 'text-success', DNS: 'text-warning', ICMP: 'text-error' };
+            var html = '';
+            for (var i = packets.length - 1; i >= 0; i--) {
+                var p = packets[i];
+                if (!p.src_ip) continue;
+                var c = colors[p.protocol] || 'text-gray-400';
+                html += '<tr class="' + (p.is_suspicious ? 'bg-warning/10' : '') + '">';
+                html += '<td class="text-xs text-gray-600">' + (packets.length - i) + '</td>';
+                html += '<td class="text-xs">' + formatTime(p.timestamp) + '</td>';
+                html += '<td class="text-xs">' + (p.src_ip||'-') + ':' + (p.src_port||'') + '</td>';
+                html += '<td class="text-xs">' + (p.dst_ip||'-') + ':' + (p.dst_port||'') + '</td>';
+                html += '<td class="text-xs font-bold ' + c + '">' + p.protocol + '</td>';
+                html += '<td class="text-xs">' + p.size + 'B</td>';
+                html += '<td class="text-xs text-gray-500">' + (p.flags||'-') + '</td></tr>';
+            }
+            el('packet-table').innerHTML = html;
+        }
+    });
+</script>
+{% endblock %}

@@ -1,0 +1,15 @@
+{
+  "blocked_ips": [
+    {
+      "ip": "192.168.145.1",
+      "reason": "Auto-blocked: SSH brute force detected",
+      "timestamp": "2026-06-27T11:38:15.866379"
+    },
+    {
+      "ip": "10.184.34.225",
+      "reason": "Auto-blocked: SSH brute force detected",
+      "timestamp": "2026-06-27T11:38:15.957741"
+    }
+  ],
+  "blocked_ports": []
+}

@@ -1,0 +1,41 @@
+{% extends "base.html" %}
+{% block title %}Devices - Network Guardian{% endblock %}
+
+{% block content %}
+<div class="mb-5">
+    <h2 class="text-xl font-bold">Connected Devices</h2>
+    <p class="text-gray-500 text-xs">Devices detected on the current network</p>
+</div>
+
+<div class="bg-gray-900 rounded-xl border border-gray-800">
+    <div class="p-3 border-b border-gray-800"><h3 class="text-sm font-bold">Network Devices</h3></div>
+    <div class="overflow-x-auto">
+        <table class="table table-sm">
+            <thead><tr>
+                <th class="text-gray-500 text-xs">Status</th><th class="text-gray-500 text-xs">IP</th>
+                <th class="text-gray-500 text-xs">MAC</th><th class="text-gray-500 text-xs">Hostname</th>
+                <th class="text-gray-500 text-xs">Vendor</th><th class="text-gray-500 text-xs">Type</th>
+            </tr></thead>
+            <tbody id="device-table"><tr><td colspan="6" class="text-center text-gray-500 text-xs">Scanning...</td></tr></tbody>
+        </table>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+    NG.on(function(d) {
+        var devices = d.devices_list || [];
+        var tbody = el('device-table');
+        if (devices.length === 0) { tbody.innerHTML = '<tr><td colspan="6" class="text-center text-gray-500 text-xs">No devices</td></tr>'; return; }
+        tbody.innerHTML = devices.map(function(dev) {
+            return '<tr><td><span class="w-2 h-2 rounded-full bg-success inline-block"></span></td>' +
+                '<td class="text-xs font-mono">' + dev.ip + '</td>' +
+                '<td class="text-xs font-mono text-gray-500">' + (dev.mac||'-') + '</td>' +
+                '<td class="text-xs">' + (dev.hostname||'-') + '</td>' +
+                '<td class="text-xs text-gray-500">' + (dev.vendor||'-') + '</td>' +
+                '<td>' + (dev.is_gateway ? '<span class="badge badge-xs badge-warning">Gateway</span>' : '<span class="badge badge-xs badge-ghost">Device</span>') + '</td></tr>';
+        }).join('');
+    });
+</script>
+{% endblock %}
